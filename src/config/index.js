@@ -1,7 +1,5 @@
 export const PiniaPrefix = "dmp-"
 
-export const Version = "v3.2.3"
-
 export const ApiVersion = "v3"
 
 // 应用形态：standard 为主版本，lite 为精简版

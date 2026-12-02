@@ -1,6 +1,3 @@
-import { Version } from '@/config'
-
-
 export const generateLogo = (color="#8C57FF") => {
   const a = `
   <svg class="svg-canvas" viewBox="100 100 600 400" width="800" height="600" preserveAspectRatio="none" version="1.1"
@@ -93,7 +90,7 @@ export const printLogo = () => {
   const chars = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ':', '/', '.', '-', '_']
   const idx = [7, 19, 19, 15, 18, 62, 63, 63, 6, 8, 19, 7, 20, 1, 64, 2, 14, 12, 63, 12, 8, 17, 0, 2, 11, 4, 30, 21, 4, 17, 24, 22, 7, 4, 17, 4, 63, 3, 18, 19, 65, 12, 0, 13, 0, 6, 4, 12, 4, 13, 19, 65, 15, 11, 0, 19, 5, 14, 17, 12, 65, 0, 15, 8]
   let profile= '', welcome='', repository= '', star= ''
-  welcome = `欢迎使用饥荒管理平台 ${Version}`
+  welcome = '欢迎使用饥荒管理平台'
   for (let i = 0; i < idx.length; i++) {
     if (i > 35) break
     profile = profile + chars[idx[i]]
