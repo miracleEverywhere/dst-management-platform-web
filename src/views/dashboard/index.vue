@@ -567,7 +567,11 @@
               </div>
             </v-card-title>
             <v-card-text class="mx-4">
-              <v-row class="mt-4">
+              <v-row
+                ref="roomControlsRow1Ref"
+                class="mt-4 room-controls"
+                :class="{ 'room-controls--two-cols': !roomControlsFit4 }"
+              >
                 <v-btn
                   v-tooltip="t('dashboard.card3.startup.tip')"
                   class="mr-4 mb-4"
@@ -709,7 +713,11 @@
                   </v-card>
                 </v-dialog>
               </v-row>
-              <v-row class="mb-4">
+              <v-row
+                ref="roomControlsRow2Ref"
+                class="mb-4 room-controls"
+                :class="{ 'room-controls--two-cols': !roomControlsFit4 }"
+              >
                 <v-btn
                   v-tooltip="t('dashboard.card3.reset.tip')"
                   class="mr-4 mb-4"
@@ -1771,6 +1779,60 @@ const calculateContainerSize = () => {
   return Math.max(2, Math.floor(windowHeight.value - otherHeight))
 }
 
+// 房间控制按钮布局：实时测量卡片宽度与按钮宽度，
+// 一行能放下 4 个就按 2 行 4 列排，放不下才退化成 4 行 2 列
+const roomControlsRow1Ref = ref()
+const roomControlsRow2Ref = ref()
+const roomControlsFit4 = ref(true)
+let roomControlsObserver = null
+
+const getRoomControlRows = () => [
+  roomControlsRow1Ref.value?.$el,
+  roomControlsRow2Ref.value?.$el,
+].filter(Boolean)
+
+const measureRoomControls = () => {
+  const rows = getRoomControlRows()
+  if (!rows.length) {
+    return
+  }
+
+  // v-row 带 -12px 负边距，其 border-box 宽度就是按钮可用的横向空间
+  const availableWidth = rows[0].getBoundingClientRect().width
+  if (!availableWidth) {
+    return
+  }
+
+  // 两组按钮取最宽的那组决定统一布局，避免两组各自换行导致列不对齐
+  let neededWidth = 0
+
+  rows.forEach(row => {
+    let rowWidth = 0
+    row.querySelectorAll(':scope > .v-btn').forEach(btn => {
+      const marginRight = parseFloat(getComputedStyle(btn).marginRight) || 0
+
+      rowWidth += btn.getBoundingClientRect().width + marginRight
+    })
+    neededWidth = Math.max(neededWidth, rowWidth)
+  })
+
+  roomControlsFit4.value = neededWidth <= availableWidth + 0.5
+}
+
+const observeRoomControls = () => {
+  roomControlsObserver?.disconnect()
+  roomControlsObserver = new ResizeObserver(measureRoomControls)
+
+  getRoomControlRows().forEach(row => {
+    roomControlsObserver.observe(row)
+
+    // 语言切换等会改变按钮文字宽度，按钮本身也要观察
+    row.querySelectorAll(':scope > .v-btn').forEach(btn => roomControlsObserver.observe(btn))
+  })
+
+  measureRoomControls()
+}
+
 const dataGot = ref(false)
 
 onMounted(async () => {
@@ -1781,6 +1843,10 @@ onMounted(async () => {
   quickCmdGameWorldId.value = consoleForm.value.worlds[0]
   handleResize()
 
+  // 首次测量放在渲染完成后、绘制前，避免先闪一下 4 列布局
+  await nextTick()
+  observeRoomControls()
+
   // 添加事件监听
   window.addEventListener('resize', handleResize)
   startBaseRequests()
@@ -1790,8 +1856,24 @@ onMounted(async () => {
 onUnmounted(() => {
   cancelBaseRequests()
   cancelSysRequests()
+  roomControlsObserver?.disconnect()
+  roomControlsObserver = null
   window.removeEventListener('beforeunload', cancelBaseRequests)
   window.removeEventListener('beforeunload', cancelSysRequests)
   window.removeEventListener('resize', handleResize)
 })
 </script>
+
+<style scoped>
+/* 按钮保持自然宽度，避免被 flex 压缩后测量失真 */
+.room-controls > .v-btn {
+  flex: 0 0 auto;
+}
+
+/* 一行放不下 4 个按钮时：4 行 2 列，按钮在各自列内左对齐 */
+.room-controls.room-controls--two-cols {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  justify-items: start;
+}
+</style>
