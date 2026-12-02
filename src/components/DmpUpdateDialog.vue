@@ -108,6 +108,10 @@
           <div
             ref="logEl"
             class="update-log"
+            @scroll.passive="onLogScroll"
+            @wheel.passive="onLogWheel"
+            @touchstart.passive="onLogTouchStart"
+            @touchmove.passive="onLogTouchMove"
           >
             <div
               v-if="lines.length === 0"
@@ -116,11 +120,11 @@
               {{ t('selfUpdate.waiting') }}
             </div>
             <div
-              v-for="(line, index) in lines"
-              :key="index"
+              v-for="line in lines"
+              :key="line.id"
               class="update-log-line"
             >
-              {{ line }}
+              {{ line.text }}
             </div>
           </div>
         </template>
@@ -223,6 +227,15 @@ import useUserStore from '@store/user.js'
 // 日志面板最多保留的行数
 const MAX_LOG_LINES = 500
 
+// 缓冲落地间隔：流式输出可能一帧一行，先把落地的行合并成一次渲染
+const LOG_FLUSH_INTERVAL = 100
+
+// 待落地行数上限：后台标签页里定时器会被浏览器节流，给缓冲一个上限避免无界增长
+const LOG_MAX_PENDING = 2000
+
+// 距底部多少像素以内算「贴着底部」，超过就认为用户在看历史
+const FOLLOW_THRESHOLD = 24
+
 // 等待服务恢复：1 秒轮询一次，最多等 120 秒（与后端守护的健康检查超时一致）
 const WAIT_POLL_INTERVAL = 1000
 const WAIT_TIMEOUT = 120000
@@ -276,6 +289,19 @@ let reloadTimer = null
 
 // 组件卸载后不再建立新连接（恢复流程里有 await，可能晚于卸载返回）
 let disposed = false
+
+// 尚未落地的日志行：每行是 { id, text }，id 只用于 v-for 的稳定 key。
+// 裁剪头部时剩余行的 key 不变，Vue 只挂载新增的几行，不再全量改写整个列表。
+let pendingLines = []
+let nextLineID = 0
+let logTimer = 0
+
+// 是否跟随最新输出：只在用户主动上翻时关闭，滚回底部时自动打开
+let autoFollow = true
+
+// 追底操作引起的 scroll 事件不能被当成「用户上翻」
+let programmaticScrolls = 0
+let lastTouchY = null
 
 const open = computed({
   get: () => selfUpdateDialog.open,
@@ -376,6 +402,7 @@ const resetDialog = () => {
   percent.value = 0
   phaseMessage.value = ''
   lines.value = []
+  resetStream()
   errorMessage.value = ''
   failureReason.value = ''
   rollback.value = false
@@ -392,25 +419,125 @@ const reloadPage = () => {
   window.location.reload()
 }
 
-const scrollToBottom = async () => {
-  await nextTick()
-
-  const el = logEl.value
-
-  if (el) {
-    el.scrollTop = el.scrollHeight
-  }
-}
-
-// 后端保证每段输出都以换行结尾，按行拆开追加
+// 后端保证每段输出都以换行结尾，按行拆开先塞进缓冲
 const appendText = text => {
   if (!text) return
 
-  const incoming = text.replace(/\n$/, '').split('\n')
+  const parts = text.replace(/\n$/, '').split('\n')
+
+  for (const part of parts) pendingLines.push({ id: nextLineID++, text: part })
+
+  // 正常不会触发：只有后台标签页长时间不落地时才需要截断
+  if (pendingLines.length > LOG_MAX_PENDING) pendingLines = pendingLines.slice(-LOG_MAX_PENDING)
+
+  scheduleFlush()
+}
+
+// 重置日志缓冲：重新开始更新、关闭重置、组件卸载时都要清干净
+const resetStream = () => {
+  pendingLines = []
+  nextLineID = 0
+  autoFollow = true
+  programmaticScrolls = 0
+  lastTouchY = null
+
+  if (logTimer) {
+    clearTimeout(logTimer)
+    logTimer = 0
+  }
+}
+
+const scheduleFlush = () => {
+  // 定时器不随每帧重置：最多等 LOG_FLUSH_INTERVAL 就落地一批，延迟有上限
+  if (logTimer) return
+
+  logTimer = window.setTimeout(flushLines, LOG_FLUSH_INTERVAL)
+}
+
+// 一批落地：一次渲染只追加新增的行
+const flushLines = () => {
+  if (logTimer) {
+    clearTimeout(logTimer)
+    logTimer = 0
+  }
+
+  if (!pendingLines.length) return
+
+  const incoming = pendingLines
+
+  pendingLines = []
+
   const next = lines.value.concat(incoming)
 
   lines.value = next.length > MAX_LOG_LINES ? next.slice(next.length - MAX_LOG_LINES) : next
+
   scrollToBottom()
+}
+
+const distanceToBottom = el => Math.max(0, el.scrollHeight - el.scrollTop - el.clientHeight)
+
+// 追底要等 DOM 落地之后再读 scrollHeight：提前读拿到的是旧高度，
+// 日志会永远差一批才到底，而且这个偏差还会被滚动判定误当成「用户上翻」
+const scrollToBottom = () => {
+  if (!autoFollow) return
+
+  nextTick(() => {
+    const el = logEl.value
+
+    if (!el || !autoFollow) return
+
+    programmaticScrolls += 1
+    el.scrollTop = el.scrollHeight
+
+    // 滚动事件在下一帧才派发，两个 rAF 之后再清标记
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      programmaticScrolls = 0
+    }))
+  })
+}
+
+// 只有「重新贴回底部」能打开跟随；关闭跟随交给 wheel / touch 判定，
+// 这样头部裁剪和程序化追底产生的 scroll 事件都不会误关跟随
+const onLogScroll = () => {
+  const el = logEl.value
+
+  if (!el) return
+
+  if (distanceToBottom(el) <= FOLLOW_THRESHOLD) {
+    autoFollow = true
+    programmaticScrolls = 0
+
+    return
+  }
+
+  if (programmaticScrolls > 0) {
+    programmaticScrolls = 0
+
+    return
+  }
+
+  autoFollow = false
+}
+
+const onLogWheel = event => {
+  const el = logEl.value
+
+  if (!el) return
+  if (event.deltaY < 0 && distanceToBottom(el) > FOLLOW_THRESHOLD) autoFollow = false
+}
+
+const onLogTouchStart = event => {
+  lastTouchY = event.touches[0]?.clientY ?? null
+}
+
+const onLogTouchMove = event => {
+  const el = logEl.value
+  const currentY = event.touches[0]?.clientY
+
+  if (!el || currentY === undefined || lastTouchY === null) return
+  if (currentY > lastTouchY + 2 && distanceToBottom(el) > FOLLOW_THRESHOLD) autoFollow = false
+
+  lastTouchY = currentY
 }
 
 const applyProgress = data => {
@@ -523,6 +650,9 @@ const finish = data => {
 const attach = async after => {
   if (disposed) return
 
+  // after 为 0 表示从头重放进度：丢弃上一段连接缓存的行，避免与重放内容重复
+  if (after === 0) resetStream()
+
   stopStream()
 
   const current = new AbortController()
@@ -554,6 +684,9 @@ const attach = async after => {
           // 收到 restarting 后连接一定会断：主动断开并切到「等待服务恢复」
           if (data?.phase === 'restarting') {
             terminal = true
+
+            // 切换步骤后日志面板会被卸载，先把缓冲落地，避免丢掉最后几行
+            flushLines()
             startWaiting()
 
             return false
@@ -563,6 +696,7 @@ const attach = async after => {
         }
         if (type === 'done') {
           terminal = true
+          flushLines()
           finish(data || {})
 
           return false
@@ -643,6 +777,7 @@ const start = async () => {
   failureReason.value = ''
   rollback.value = false
   lines.value = []
+  resetStream()
   percent.value = 0
   phase.value = 'checking'
 
@@ -685,6 +820,7 @@ const cleanup = () => {
   stopStream()
   stopWaiting()
   stopReload()
+  resetStream()
 }
 
 watch(open, value => {

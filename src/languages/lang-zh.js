@@ -995,7 +995,7 @@ export default {
       },
     },
     install: {
-      alert: '安装/更新在后台继续执行，刷新或关闭本页面不会中断；重新打开本页即可接回实时日志',
+      alert: '安装/更新在后台继续执行，刷新或关闭本页面不会中断；重新打开本页即可接回实时日志；如果安装/更新遇到问题，请前往终端运行manual_install.sh/manual_update.sh脚本安装',
       waiting: '正在等待输出…',
       reconnecting: '日志连接中断，正在重试…',
       retry: '重新连接日志',

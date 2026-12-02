@@ -995,7 +995,7 @@ export default {
       },
     },
     install: {
-      alert: 'The installation or update keeps running in the background; refreshing or closing this page will not interrupt it. Reopen this page to reattach the live log',
+      alert: 'The installation or update keeps running in the background; refreshing or closing this page will not interrupt it. Reopen this page to reattach the live log. If you encounter issues during installation/update, please go to the terminal and run the manual_install.sh/manual_update.sh script to install.',
       waiting: 'Waiting for output…',
       reconnecting: 'Log connection lost, retrying…',
       retry: 'Reconnect log',
