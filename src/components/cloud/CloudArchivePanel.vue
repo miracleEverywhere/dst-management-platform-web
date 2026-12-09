@@ -31,6 +31,15 @@
         {{ t('cloud.archives.upload') }}
       </v-btn>
       <v-btn
+        v-if="mobile"
+        icon="ri-refresh-line"
+        color="default"
+        class="ml-2"
+        :loading="loading"
+        @click="getArchives"
+      />
+      <v-btn
+        v-else
         prepend-icon="ri-refresh-line"
         color="default"
         class="ml-2"

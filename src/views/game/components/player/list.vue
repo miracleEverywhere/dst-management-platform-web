@@ -10,10 +10,19 @@
         </span>
         <div>
           <v-btn
-            v-if="cloudKind"
+            v-if="cloudKind && mobile"
+            v-tooltip="t('cloud.gameEntry.selectMobile')"
             class="mr-2"
-            color="info"
-            prepend-icon="ri-cloud-line"
+            color="primary"
+            size="small"
+            icon="ri-cloud-line"
+            :loading="listChangeLoading"
+            @click="cloudDialogVisible = true"
+          />
+          <v-btn
+            v-else-if="cloudKind"
+            class="mr-2"
+            color="primary"
             :loading="listChangeLoading"
             @click="cloudDialogVisible = true"
           >
@@ -81,6 +90,16 @@
             </v-dialog>
           </v-btn>
           <v-btn
+            v-if="mobile"
+            v-tooltip="t('game.player.list.import.title')"
+            class="mr-2"
+            color="success"
+            size="small"
+            icon="ri-upload-2-line"
+            @click="handleOpenImportDialog"
+          />
+          <v-btn
+            v-else
             class="mr-2"
             color="success"
             @click="handleOpenImportDialog"
@@ -110,6 +129,17 @@
             </v-card>
           </v-dialog>
           <v-btn
+            v-if="mobile"
+            v-tooltip="t('game.player.list.deleteAll')"
+            class="mr-2"
+            color="error"
+            size="small"
+            icon="ri-delete-bin-line"
+            :loading="listChangeLoading"
+            @click="confirmSettings.visible = true"
+          />
+          <v-btn
+            v-else
             color="error"
             class="mr-2"
             :loading="listChangeLoading"
@@ -118,6 +148,15 @@
             {{ t('game.player.list.deleteAll') }}
           </v-btn>
           <v-btn
+            v-if="mobile"
+            v-tooltip="t('game.player.list.refresh')"
+            color="default"
+            size="small"
+            icon="ri-refresh-line"
+            @click="getListData(true)"
+          />
+          <v-btn
+            v-else
             color="default"
             @click="getListData(true)"
           >

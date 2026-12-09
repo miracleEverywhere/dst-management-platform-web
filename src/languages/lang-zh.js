@@ -235,6 +235,7 @@ export default {
     gameEntry: {
       selectAdmin: '从云端选择管理员',
       selectSlot: '从云端选择预留位',
+      selectMobile: '云端导入',
       titleAdmin: '选择云端管理员',
       titleSlot: '选择云端预留位',
       quota: '已使用 {used} / {quota}',

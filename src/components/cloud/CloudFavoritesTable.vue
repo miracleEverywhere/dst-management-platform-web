@@ -161,11 +161,11 @@ const total = ref(0)
 const keyword = ref('')
 
 const headers = computed(() => [
-  { title: t('cloud.favorite.columns.name'), key: 'name', sortable: false },
-  { title: t('cloud.favorite.columns.remark'), key: 'remark', sortable: false },
-  { title: t('cloud.favorite.columns.gameMode'), key: 'gameMode', sortable: false, align: 'center' },
-  { title: t('cloud.favorite.columns.worlds'), key: 'worlds', sortable: false, align: 'center' },
-  { title: t('cloud.favorite.columns.mods'), key: 'mods', sortable: false, align: 'center' },
+  { title: t('cloud.favorite.columns.name'), key: 'name', sortable: false, minWidth: 160 },
+  { title: t('cloud.favorite.columns.remark'), key: 'remark', sortable: false, minWidth: 120 },
+  { title: t('cloud.favorite.columns.gameMode'), key: 'gameMode', sortable: false, align: 'center', minWidth: 120 },
+  { title: t('cloud.favorite.columns.worlds'), key: 'worlds', sortable: false, align: 'center', minWidth: 120 },
+  { title: t('cloud.favorite.columns.mods'), key: 'mods', sortable: false, align: 'center', minWidth: 120 },
   { title: t('cloud.favorite.columns.local'), key: 'local', sortable: false, align: 'center' },
   { title: t('cloud.favorite.columns.updatedAt'), key: 'updatedAt', sortable: false, align: 'center', minWidth: 200 },
 ])

@@ -235,6 +235,7 @@ export default {
     gameEntry: {
       selectAdmin: 'Select admin from cloud',
       selectSlot: 'Select reserved slot from cloud',
+      selectMobile: 'Cloud import',
       titleAdmin: 'Select cloud admin',
       titleSlot: 'Select cloud reserved slot',
       quota: 'Used {used} / {quota}',
