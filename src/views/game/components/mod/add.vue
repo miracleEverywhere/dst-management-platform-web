@@ -2,11 +2,11 @@
   <v-card>
     <v-card-title>
       <div class="card-header">
-        {{ t('game.mod.add.tabName') }}
+        {{ t('game.mod.setting.tabName') }}
         <div>
           <v-btn
             append-icon="ri-arrow-drop-down-line"
-            :loading="multiEnableLoading"
+            :loading="multiEnableLoading || multiDisableLoading"
             color="primary"
           >
             {{ t('game.mod.add.headerMenuButton') }}
@@ -43,6 +43,21 @@
                   </v-list-item-title>
                 </v-list-item>
                 <v-list-item
+                  :disabled="selectedMods.length===0||multiDisableLoading"
+                  class="text-warning"
+                  @click="multiDisable"
+                >
+                  <template #prepend>
+                    <v-icon
+                      icon="ri-prohibited-2-line"
+                      size="22"
+                    />
+                  </template>
+                  <v-list-item-title>
+                    {{ t('game.mod.setting.multiDisable') }}
+                  </v-list-item-title>
+                </v-list-item>
+                <v-list-item
                   :disabled="selectedMods.length===0||multiDeleteLoading"
                   class="text-error"
                   @click="multiDelete"
@@ -55,21 +70,6 @@
                   </template>
                   <v-list-item-title>
                     {{ t('game.mod.add.deleteMulti') }}
-                  </v-list-item-title>
-                </v-list-item>
-                <v-list-item
-                  :disabled="multiEnableLoading"
-                  class="text-warning"
-                  @click="handleModAction('enable', {id: 0, file_url: ''})"
-                >
-                  <template #prepend>
-                    <v-icon
-                      icon="ri-add-line"
-                      size="22"
-                    />
-                  </template>
-                  <v-list-item-title>
-                    {{ t('game.mod.add.addClientModsDisabled') }}
                   </v-list-item-title>
                 </v-list-item>
                 <v-list-item
@@ -181,9 +181,24 @@
       </div>
     </v-card-title>
     <v-card-text class="mt-4">
+      <v-radio-group
+        v-if="!modInOne"
+        v-model="selectedWorldId"
+        inline
+        class="mb-2"
+        @update:model-value="getEnabledMods"
+      >
+        <v-radio
+          v-for="world in worldData"
+          :key="world.id"
+          :label="world.worldName"
+          :value="world.id"
+          class="mr-4"
+        />
+      </v-radio-group>
       <v-text-field
         v-model="downloadedModSearch"
-        :loading="downloadedModsLoading"
+        :loading="downloadedModsLoading || enabledModsLoading"
         :label="t('game.mod.add.search')"
         variant="outlined"
         hide-details
@@ -192,12 +207,12 @@
       >
         <template #append>
           <v-btn
-            :loading="downloadedModsLoading"
+            :loading="downloadedModsLoading || enabledModsLoading"
             prepend-icon="ri-refresh-line"
             color="default"
             variant="elevated"
             size="large"
-            @click="getDownloadedMods"
+            @click="refreshModData"
           >
             {{ t('game.mod.add.refresh') }}
           </v-btn>
@@ -213,17 +228,19 @@
           show-select
           return-object
           :headers="headers"
-          :items="downloadedMods"
+          :items="tableItems"
           :search="downloadedModSearch"
-          :loading="downloadedModsLoading"
+          :loading="downloadedModsLoading || enabledModsLoading"
+          item-selectable="selectable"
         >
           <template #loading>
             <v-skeleton-loader type="table-row@10" />
           </template>
 
-          <template #item.preview_url="{ value }">
+          <template #item.preview_url="{ item }">
             <v-img
-              :src="value"
+              v-if="item.id!==0"
+              :src="item.preview_url"
               :width="100"
               cover
               rounded
@@ -239,49 +256,109 @@
                 </div>
               </template>
             </v-img>
+            <div
+              v-else
+              class="d-flex align-center justify-center ma-2"
+              style="width: 100px; height: 100px;"
+            >
+              <v-icon
+                icon="ri-prohibited-2-line"
+                size="56"
+                color="info"
+              />
+            </div>
           </template>
-          <template #item.name="{ value }">
+          <template #item.name="{ item }">
             <v-chip
               label
               color="info"
             >
-              {{ value }}
+              {{ item.name }}
             </v-chip>
           </template>
-          <template #item.serverSize="{ value }">
+          <template #item.enabled="{ item }">
+            <v-switch
+              :model-value="isEnabled(item.id)"
+              :loading="isModStatusLoading(item.id)"
+              :disabled="enabledModsLoading || isModStatusLoading(item.id)"
+              color="success"
+              density="compact"
+              hide-details
+              inset
+              @update:model-value="handleModStatusChange(item, $event)"
+            />
+          </template>
+          <template #item.configure="{item}">
+            <v-btn
+              :disabled="item.id===0"
+              color="info"
+              icon="ri-settings-3-line"
+              variant="text"
+              size="small"
+              @click="handleModAction('configure', item)"
+            />
+          </template>
+          <template #item.serverSize="{ item, value }">
             <v-chip
+              v-if="item.id!==0"
               label
               color="primary"
             >
               {{ formatBytes(parseInt(value)) }}
             </v-chip>
+            <v-chip
+              v-else
+              label
+              color="primary"
+            >
+              -
+            </v-chip>
           </template>
-          <template #item.id="{ value }">
-            <v-chip label>
-              {{ value }}
+          <template #item.id="{ item }">
+            <v-chip
+              v-if="item.id!==0"
+              label
+            >
+              {{ item.id }}
+            </v-chip>
+            <v-chip
+              v-else
+              label
+            >
+              -
             </v-chip>
           </template>
           <template #item.update="{ item }">
-            <v-chip
-              v-if="item.file_url!==''"
-              label
-            >
-              {{ t('game.mod.add.notUGC') }}
-            </v-chip>
-            <v-chip
-              v-if="item.file_url===''&&item.serverSize===item.localSize"
-              label
-              color="success"
-            >
-              {{ t('game.mod.add.needNoUpdate') }}
-            </v-chip>
-            <v-chip
-              v-if="item.file_url===''&&item.serverSize!==item.localSize"
-              label
-              color="error"
-            >
-              {{ t('game.mod.add.needUpdate') }}
-            </v-chip>
+            <template v-if="item.id!==0">
+              <v-chip
+                v-if="item.file_url!==''"
+                label
+              >
+                {{ t('game.mod.add.notUGC') }}
+              </v-chip>
+              <v-chip
+                v-if="item.file_url===''&&item.serverSize===item.localSize"
+                label
+                color="success"
+              >
+                {{ t('game.mod.add.needNoUpdate') }}
+              </v-chip>
+              <v-chip
+                v-if="item.file_url===''&&item.serverSize!==item.localSize"
+                label
+                color="error"
+              >
+                {{ t('game.mod.add.needUpdate') }}
+              </v-chip>
+            </template>
+            <template v-else>
+              <v-chip
+                label
+                color="info"
+                >
+                -
+              </v-chip>
+            </template>
           </template>
           <template #item.actions="{ item }">
             <v-btn
@@ -293,7 +370,8 @@
               <v-menu activator="parent">
                 <v-list>
                   <v-list-item
-                    :disabled="modEnableLoading"
+                    v-if="!isEnabled(item.id)"
+                    :disabled="isModStatusLoading(item.id)"
                     class="text-success"
                     @click="handleModAction('enable', item)"
                   >
@@ -308,6 +386,38 @@
                     </v-list-item-title>
                   </v-list-item>
                   <v-list-item
+                    v-else
+                    :disabled="isModStatusLoading(item.id)"
+                    class="text-warning"
+                    @click="handleModAction('disable', item)"
+                  >
+                    <template #prepend>
+                      <v-icon
+                        icon="ri-prohibited-2-line"
+                        size="22"
+                      />
+                    </template>
+                    <v-list-item-title>
+                      {{ t('game.mod.setting.disable') }}
+                    </v-list-item-title>
+                  </v-list-item>
+                  <v-list-item
+                    v-if="item.id!==0"
+                    class="text-info"
+                    @click="handleModAction('configure', item)"
+                  >
+                    <template #prepend>
+                      <v-icon
+                        icon="ri-settings-3-line"
+                        size="22"
+                      />
+                    </template>
+                    <v-list-item-title>
+                      {{ t('game.mod.add.configure') }}
+                    </v-list-item-title>
+                  </v-list-item>
+                  <v-list-item
+                    v-if="item.id!==0"
                     :disabled="modUpdateLoading"
                     class="text-info"
                     @click="handleModAction('update', item)"
@@ -323,6 +433,7 @@
                     </v-list-item-title>
                   </v-list-item>
                   <v-list-item
+                    v-if="item.id!==0"
                     :disabled="deleteModLoading"
                     class="text-error"
                     @click="handleModAction('delete', item)"
@@ -344,56 +455,152 @@
         </v-data-table>
       </v-sheet>
     </v-card-text>
+    <config-dialog
+      v-model="configDialog"
+      :room-i-d="globalStore.room.id"
+      :world-i-d="requestWorldID()"
+      :mod="configMod"
+      :height="configDialogHeight"
+    />
   </v-card>
 </template>
 
 <script setup>
+import ConfigDialog from "@/views/game/components/mod/configDialog.vue"
 import modApi from "@/api/mod"
 import useGlobalStore from "@store/global.js"
 import { formatBytes } from "@/utils/tools"
 import { showSnackbar } from "@/utils/snackbar"
 import { useI18n } from "vue-i18n"
 import roomApi from "@/api/room"
-import { ref } from "vue"
+import { computed, ref } from "vue"
 import { useDisplay } from "vuetify/framework"
 
 const globalStore = useGlobalStore()
 const { mobile } = useDisplay()
 const { t } = useI18n()
 
+const roomData = ref({})
+const worldData = ref([])
+const modInOne = ref(true)
+const selectedWorldId = ref(0)
+
 const downloadedMods = ref([])
 const downloadedModsLoading = ref(false)
-
-const getDownloadedMods = () => {
-  const reqForm = {
-    roomID: globalStore.room.id,
-  }
-
-  downloadedModsLoading.value = true
-  modApi.downloaded.get(reqForm).then(response => {
-    downloadedMods.value = response.data || []
-  }).finally(() => {
-    downloadedModsLoading.value = false
-  })
-}
-
 const downloadedModSearch = ref('')
+const selectedMods = ref([])
+
+const enabledMods = ref([])
+const enabledModsLoading = ref(false)
+const enabledModIds = computed(() => new Set(enabledMods.value.map(mod => mod.id)))
+const isEnabled = modID => enabledModIds.value.has(modID)
+
+const tableItems = computed(() => [
+  {
+    id: 0,
+    name: t('game.mod.setting.clientModsDisabled'),
+    serverSize: '0',
+    localSize: '0',
+    // eslint-disable-next-line camelcase
+    file_url: '',
+    // eslint-disable-next-line camelcase
+    preview_url: '',
+    selectable: false,
+  },
+  ...downloadedMods.value,
+])
 
 const headers = [
   { key: 'preview_url', title: t('game.mod.add.preview') },
   { key: 'name', title: t('game.mod.add.name') },
+  { key: 'enabled', title: t('game.mod.add.enabledStatus') },
+  { key: 'configure', title: t('game.mod.add.configure') },
   { key: 'serverSize', title: t('game.mod.add.size') },
   { key: 'id', title: 'ID' },
   { key: 'update', title: t('game.mod.add.update') },
   { key: 'actions', title: t('game.mod.add.actions') },
 ]
 
-const selectedMods = ref([])
+const requestWorldID = () => (modInOne.value ? 0 : selectedWorldId.value)
+
+const getRoomTotalInfo = async () => {
+  if (globalStore.room.id === 0) return
+
+  const response = await roomApi.base.get({ id: globalStore.room.id })
+
+  roomData.value = response.data.roomData || {}
+  worldData.value = response.data.worldData || []
+  modInOne.value = !!roomData.value.modInOne
+  if (!modInOne.value && worldData.value.length > 0) {
+    selectedWorldId.value = worldData.value[0].id
+  } else {
+    selectedWorldId.value = 0
+  }
+}
+
+const getDownloadedMods = async () => {
+  const reqForm = {
+    roomID: globalStore.room.id,
+  }
+
+  downloadedModsLoading.value = true
+  try {
+    const response = await modApi.downloaded.get(reqForm)
+
+    downloadedMods.value = response.data || []
+    selectedMods.value = []
+  } finally {
+    downloadedModsLoading.value = false
+  }
+}
+
+const fetchEnabledMods = async () => {
+  const reqForm = {
+    roomID: globalStore.room.id,
+    worldID: requestWorldID(),
+  }
+
+  const response = await modApi.setting.enabledMods.get(reqForm)
+
+  return response.data || []
+}
+
+const getEnabledMods = async () => {
+  enabledModsLoading.value = true
+  try {
+    enabledMods.value = await fetchEnabledMods()
+  } finally {
+    enabledModsLoading.value = false
+  }
+}
+
+const refreshModData = () => {
+  getDownloadedMods()
+  getEnabledMods()
+}
+
+const configDialog = ref(false)
+const configMod = ref({})
+const configDialogHeight = ref(400)
+
+const openConfigDialog = mod => {
+  if (!mod || mod.id === 0) return
+
+  configMod.value = mod
+  configDialogHeight.value = Math.max(260, Math.min(560, window.innerHeight - 320))
+  configDialog.value = true
+}
 
 const handleModAction = (action, mod) => {
   switch (action) {
     case "enable":
       modEnable(mod)
+      break
+    case "disable":
+      modDisable(mod)
+      break
+    case "configure":
+      openConfigDialog(mod)
       break
     case "update":
       modUpdate(mod)
@@ -406,25 +613,64 @@ const handleModAction = (action, mod) => {
   }
 }
 
-const modEnableLoading = ref(false)
+const modStatusLoadingIds = ref(new Set())
 
-const modEnable = mod => {
-  modEnableLoading.value = true
+const isModStatusLoading = modID => modStatusLoadingIds.value.has(modID)
 
-  const reqForm = {
-    roomID: globalStore.room.id,
-    worldID: 0,
-    id: mod.id,
-    // eslint-disable-next-line camelcase
-    file_url: mod.file_url,
+const setModStatusLoading = (modID, loading) => {
+  const next = new Set(modStatusLoadingIds.value)
+
+  if (loading) {
+    next.add(modID)
+  } else {
+    next.delete(modID)
   }
-
-  modApi.add.enable.post(reqForm).then(response => {
-    showSnackbar(response.message)
-  }).finally(() => {
-    modEnableLoading.value = false
-  })
+  modStatusLoadingIds.value = next
 }
+
+const submitModStatus = async (mod, enabled) => {
+  if (!mod || isModStatusLoading(mod.id)) return
+
+  setModStatusLoading(mod.id, true)
+  try {
+    const reqForm = {
+      roomID: globalStore.room.id,
+      worldID: requestWorldID(),
+      id: mod.id,
+    }
+
+    if (enabled) {
+      // eslint-disable-next-line camelcase
+      reqForm.file_url = mod.file_url || ''
+    }
+
+    const response = enabled
+      ? await modApi.add.enable.post(reqForm)
+      : await modApi.setting.disableMod.post(reqForm)
+
+    if (response?.message) {
+      showSnackbar(response.message)
+    }
+  } catch {
+    // axios 拦截器已经提示错误
+  } finally {
+    try {
+      await getEnabledMods()
+    } catch {
+      // 刷新失败时 axios 拦截器已经提示错误
+    } finally {
+      setModStatusLoading(mod.id, false)
+    }
+  }
+}
+
+const handleModStatusChange = (mod, enabled) => {
+  submitModStatus(mod, !!enabled)
+}
+
+const modEnable = mod => submitModStatus(mod, true)
+
+const modDisable = mod => submitModStatus(mod, false)
 
 const modUpdateLoading = ref(false)
 
@@ -456,37 +702,74 @@ const multiEnable = async () => {
   const messages = []
 
   multiEnableLoading.value = true
-  for (let mod of selectedMods.value) {
-    const reqForm = {
-      roomID: globalStore.room.id,
-      worldID: 0,
-      id: mod.id,
-      // eslint-disable-next-line camelcase
-      file_url: mod.file_url,
-    }
-
-    try {
-      const response = await modApi.add.enable.post(reqForm)
-
-      if (response?.message) {
-        messages.push(response.message)
+  try {
+    for (const mod of selectedMods.value) {
+      const reqForm = {
+        roomID: globalStore.room.id,
+        worldID: requestWorldID(),
+        id: mod.id,
+        // eslint-disable-next-line camelcase
+        file_url: mod.file_url,
       }
-    } catch {
-      allSuccess = false
-      showSnackbar(`${mod.name} ${t('game.mod.add.enableMultiFail')}`, 'error')
+
+      try {
+        const response = await modApi.add.enable.post(reqForm)
+
+        if (response?.message) {
+          messages.push(response.message)
+        }
+      } catch {
+        allSuccess = false
+        showSnackbar(`${mod.name} ${t('game.mod.add.enableMultiFail')}`, 'error')
+      }
     }
+
+    if (allSuccess) {
+      selectedMods.value = []
+
+      // 单个模组的提示可能包含“已被全局屏蔽”等额外信息，去重后合并成一条
+      const uniqueMessages = [...new Set(messages)]
+
+      showSnackbar(uniqueMessages.length > 0 ? uniqueMessages.join('；') : t('game.mod.add.enableMultiSuccess'))
+    }
+
+    await getEnabledMods()
+  } finally {
+    multiEnableLoading.value = false
   }
+}
 
-  if (allSuccess) {
-    selectedMods.value = []
+const multiDisableLoading = ref(false)
 
-    // 单个模组的提示可能包含“已被全局屏蔽”等额外信息，去重后合并成一条
-    const uniqueMessages = [...new Set(messages)]
+const multiDisable = async () => {
+  if (!selectedMods.value.length) return
 
-    showSnackbar(uniqueMessages.length > 0 ? uniqueMessages.join('；') : t('game.mod.add.enableMultiSuccess'))
+  let allSuccess = true
+
+  multiDisableLoading.value = true
+  try {
+    for (const mod of selectedMods.value) {
+      try {
+        await modApi.setting.disableMod.post({
+          roomID: globalStore.room.id,
+          worldID: requestWorldID(),
+          id: mod.id,
+        })
+      } catch {
+        allSuccess = false
+        showSnackbar(`${mod.name} ${t('game.mod.add.disableMultiFail')}`, 'error')
+      }
+    }
+
+    if (allSuccess) {
+      selectedMods.value = []
+      showSnackbar(t('game.mod.add.multiDisableSuccess'))
+    }
+
+    await getEnabledMods()
+  } finally {
+    multiDisableLoading.value = false
   }
-
-  multiEnableLoading.value = false
 }
 
 const preDownloadLoading = ref(false)
@@ -525,51 +808,28 @@ const preDownloadDialog = ref(false)
 
 const preDownloadFetchInfoLoading = ref(false)
 
+const modList = ref([])
+
 const openPreDownloadDialog = () => {
   preDownloadDialog.value = true
   preDownloadFetchInfoLoading.value = true
-  getEnabledMods().finally(() => {
+  modList.value = []
+  fetchEnabledMods().then(responseData => {
+    for (const mod of responseData) {
+      if (mod.id <= 0) continue
+
+      modList.value.push({
+        id: mod.id,
+        name: mod.name,
+        // eslint-disable-next-line camelcase
+        file_url: mod.file_url,
+        size: mod.serverSize,
+        color: 'default',
+      })
+    }
+  }).finally(() => {
     preDownloadFetchInfoLoading.value = false
   })
-}
-
-const modList = ref([])
-
-const worlds = ref([])
-
-const getWorlds = async () => {
-  const reqForm = {
-    roomID: globalStore.room.id,
-  }
-
-  const response = await roomApi.worlds.get(reqForm)
-
-  worlds.value = response.data
-}
-
-const getEnabledMods = async () => {
-  modList.value = []
-
-  const reqForm = {
-    roomID: globalStore.room.id,
-    worldID: worlds.value[0]?.id,
-  }
-
-  const response = await modApi.setting.enabledMods.get(reqForm)
-  const responseData = response.data || []
-  for (let mod of responseData) {
-    mod.color = 'default'
-
-    const m = {
-      id: mod.id,
-      name: mod.name,
-      // eslint-disable-next-line camelcase
-      file_url: mod.file_url,
-      size: mod.serverSize,
-    }
-
-    modList.value.push(m)
-  }
 }
 
 const deleteModLoading = ref(false)
@@ -614,12 +874,16 @@ const handleDeleteAcf = () => {
 const multiDeleteLoading = ref(false)
 
 const multiDelete = () => {
+  multiDeleteLoading.value = true
+
   const reqForm = {
     roomID: globalStore.room.id,
     mods: [],
   }
 
   for (const mod of selectedMods.value) {
+    if (mod.id <= 0) continue
+
     reqForm.mods.push({
       id: mod.id,
       // eslint-disable-next-line camelcase
@@ -636,10 +900,8 @@ const multiDelete = () => {
   })
 }
 
-
-onMounted(() => {
-  getWorlds()
-  getDownloadedMods()
+onMounted(async () => {
+  await getRoomTotalInfo()
+  await Promise.all([getDownloadedMods(), getEnabledMods()])
 })
 </script>
-
