@@ -13,7 +13,7 @@
             <v-menu activator="parent">
               <v-list>
                 <v-list-item
-                  :disabled="preDownloadLoading"
+                  :disabled="preDownloadLoading||enabledMods.length===0"
                   class="text-info"
                   @click="openPreDownloadDialog"
                 >
@@ -256,17 +256,15 @@
                 </div>
               </template>
             </v-img>
-            <div
+            <v-img
               v-else
-              class="d-flex align-center justify-center ma-2"
-              style="width: 100px; height: 100px;"
-            >
-              <v-icon
-                icon="ri-prohibited-2-line"
-                size="56"
-                color="info"
-              />
-            </div>
+              :src="clientModsOffIcon"
+              :width="100"
+              cover
+              rounded
+              aspect-ratio="1"
+              class="ma-2"
+            />
           </template>
           <template #item.name="{ item }">
             <v-chip
@@ -355,7 +353,7 @@
               <v-chip
                 label
                 color="info"
-                >
+              >
                 -
               </v-chip>
             </template>
@@ -469,6 +467,7 @@
 import ConfigDialog from "@/views/game/components/mod/configDialog.vue"
 import modApi from "@/api/mod"
 import useGlobalStore from "@store/global.js"
+import clientModsOffIcon from "@images/svg/client-mods-off.svg?url"
 import { formatBytes } from "@/utils/tools"
 import { showSnackbar } from "@/utils/snackbar"
 import { useI18n } from "vue-i18n"
