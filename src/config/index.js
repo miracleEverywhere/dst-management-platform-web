@@ -17,3 +17,4 @@ export const GamePortFactor = {
 
 export const Darwin = "darwin"
 
+export const RECENT_MOD_DOWNLOAD_TTL = 3 * 60 * 60 * 1000

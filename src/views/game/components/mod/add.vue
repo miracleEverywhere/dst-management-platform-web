@@ -28,6 +28,20 @@
                   </v-list-item-title>
                 </v-list-item>
                 <v-list-item
+                  class="text-info"
+                  @click="recentDownloadsDrawer = true"
+                >
+                  <template #prepend>
+                    <v-icon
+                      icon="ri-history-line"
+                      size="22"
+                    />
+                  </template>
+                  <v-list-item-title>
+                    {{ t('game.mod.add.recentDownloads') }}
+                  </v-list-item-title>
+                </v-list-item>
+                <v-list-item
                   :disabled="selectedMods.length===0||multiEnableLoading"
                   class="text-success"
                   @click="multiEnable"
@@ -223,236 +237,61 @@
         rounded
         class="mt-4"
       >
-        <v-data-table
+        <mod-table
           v-model="selectedMods"
           show-select
-          return-object
           :headers="headers"
           :items="tableItems"
           :search="downloadedModSearch"
           :loading="downloadedModsLoading || enabledModsLoading"
-          item-selectable="selectable"
-        >
-          <template #loading>
-            <v-skeleton-loader type="table-row@10" />
-          </template>
-
-          <template #item.preview_url="{ item }">
-            <v-img
-              v-if="item.id!==0"
-              :src="item.preview_url"
-              :width="100"
-              cover
-              rounded
-              aspect-ratio="1"
-              class="ma-2"
-            >
-              <template #placeholder>
-                <div class="d-flex align-center justify-center fill-height">
-                  <v-progress-circular
-                    color="grey-lighten-4"
-                    indeterminate
-                  />
-                </div>
-              </template>
-            </v-img>
-            <v-img
-              v-else
-              :src="clientModsOffIcon"
-              :width="100"
-              cover
-              rounded
-              aspect-ratio="1"
-              class="ma-2"
-            />
-          </template>
-          <template #item.name="{ item }">
-            <v-chip
-              label
-              color="info"
-            >
-              {{ item.name }}
-            </v-chip>
-          </template>
-          <template #item.enabled="{ item }">
-            <v-switch
-              :model-value="isEnabled(item.id)"
-              :loading="isModStatusLoading(item.id)"
-              :disabled="enabledModsLoading || isModStatusLoading(item.id)"
-              color="success"
-              density="compact"
-              hide-details
-              inset
-              @update:model-value="handleModStatusChange(item, $event)"
-            />
-          </template>
-          <template #item.configure="{item}">
-            <v-btn
-              :disabled="item.id===0"
-              color="info"
-              icon="ri-settings-3-line"
-              variant="text"
-              size="small"
-              @click="handleModAction('configure', item)"
-            />
-          </template>
-          <template #item.serverSize="{ item, value }">
-            <v-chip
-              v-if="item.id!==0"
-              label
-              color="primary"
-            >
-              {{ formatBytes(parseInt(value)) }}
-            </v-chip>
-            <v-chip
-              v-else
-              label
-              color="primary"
-            >
-              -
-            </v-chip>
-          </template>
-          <template #item.id="{ item }">
-            <v-chip
-              v-if="item.id!==0"
-              label
-            >
-              {{ item.id }}
-            </v-chip>
-            <v-chip
-              v-else
-              label
-            >
-              -
-            </v-chip>
-          </template>
-          <template #item.update="{ item }">
-            <template v-if="item.id!==0">
-              <v-chip
-                v-if="item.file_url!==''"
-                label
-              >
-                {{ t('game.mod.add.notUGC') }}
-              </v-chip>
-              <v-chip
-                v-if="item.file_url===''&&item.serverSize===item.localSize"
-                label
-                color="success"
-              >
-                {{ t('game.mod.add.needNoUpdate') }}
-              </v-chip>
-              <v-chip
-                v-if="item.file_url===''&&item.serverSize!==item.localSize"
-                label
-                color="error"
-              >
-                {{ t('game.mod.add.needUpdate') }}
-              </v-chip>
-            </template>
-            <template v-else>
-              <v-chip
-                label
-                color="info"
-              >
-                -
-              </v-chip>
-            </template>
-          </template>
-          <template #item.actions="{ item }">
-            <v-btn
-              color="info"
-              append-icon="ri-arrow-drop-down-line"
-              variant="text"
-            >
-              {{ t('game.mod.add.actions') }}
-              <v-menu activator="parent">
-                <v-list>
-                  <v-list-item
-                    v-if="!isEnabled(item.id)"
-                    :disabled="isModStatusLoading(item.id)"
-                    class="text-success"
-                    @click="handleModAction('enable', item)"
-                  >
-                    <template #prepend>
-                      <v-icon
-                        icon="ri-file-check-line"
-                        size="22"
-                      />
-                    </template>
-                    <v-list-item-title>
-                      {{ t('game.mod.add.enable') }}
-                    </v-list-item-title>
-                  </v-list-item>
-                  <v-list-item
-                    v-else
-                    :disabled="isModStatusLoading(item.id)"
-                    class="text-warning"
-                    @click="handleModAction('disable', item)"
-                  >
-                    <template #prepend>
-                      <v-icon
-                        icon="ri-prohibited-2-line"
-                        size="22"
-                      />
-                    </template>
-                    <v-list-item-title>
-                      {{ t('game.mod.setting.disable') }}
-                    </v-list-item-title>
-                  </v-list-item>
-                  <v-list-item
-                    v-if="item.id!==0"
-                    class="text-info"
-                    @click="handleModAction('configure', item)"
-                  >
-                    <template #prepend>
-                      <v-icon
-                        icon="ri-settings-3-line"
-                        size="22"
-                      />
-                    </template>
-                    <v-list-item-title>
-                      {{ t('game.mod.add.configure') }}
-                    </v-list-item-title>
-                  </v-list-item>
-                  <v-list-item
-                    v-if="item.id!==0"
-                    :disabled="modUpdateLoading"
-                    class="text-info"
-                    @click="handleModAction('update', item)"
-                  >
-                    <template #prepend>
-                      <v-icon
-                        icon="ri-arrow-up-circle-line"
-                        size="22"
-                      />
-                    </template>
-                    <v-list-item-title>
-                      {{ t('game.mod.add.updateMod') }}
-                    </v-list-item-title>
-                  </v-list-item>
-                  <v-list-item
-                    v-if="item.id!==0"
-                    :disabled="deleteModLoading"
-                    class="text-error"
-                    @click="handleModAction('delete', item)"
-                  >
-                    <template #prepend>
-                      <v-icon
-                        icon="ri-delete-bin-line"
-                        size="22"
-                      />
-                    </template>
-                    <v-list-item-title>
-                      {{ t('game.mod.add.deleteMod') }}
-                    </v-list-item-title>
-                  </v-list-item>
-                </v-list>
-              </v-menu>
-            </v-btn>
-          </template>
-        </v-data-table>
+          :enabled-mods-loading="enabledModsLoading"
+          :mod-update-loading="modUpdateLoading"
+          :delete-mod-loading="deleteModLoading"
+          :is-enabled="isEnabled"
+          :is-status-loading="isModStatusLoading"
+          @status-change="handleModStatusChange"
+          @action="handleModAction"
+        />
       </v-sheet>
     </v-card-text>
+    <teleport to=".v-application__wrap">
+      <v-navigation-drawer
+        v-model="recentDownloadsDrawer"
+        temporary
+        location="right"
+        :width="recentDownloadsDrawerWidth"
+      >
+        <div class="d-flex flex-column fill-height">
+          <div class="d-flex align-center ga-3 px-4 py-3">
+            <div class="text-h6">
+              {{ t('game.mod.add.recentDownloads') }}
+            </div>
+            <v-spacer />
+            <v-btn
+              icon="ri-close-line"
+              variant="text"
+              density="comfortable"
+              @click="recentDownloadsDrawer = false"
+            />
+          </div>
+          <v-divider />
+          <div class="flex-grow-1 overflow-y-auto pa-4">
+            <mod-table
+              :headers="recentDownloadHeaders"
+              :items="recentDownloadRows"
+              :enabled-mods-loading="enabledModsLoading"
+              :mod-update-loading="modUpdateLoading"
+              :delete-mod-loading="deleteModLoading"
+              :is-enabled="isEnabled"
+              :is-status-loading="isModStatusLoading"
+              :no-data-text="t('game.mod.add.noRecentDownloads')"
+              @status-change="handleModStatusChange"
+              @action="handleModAction"
+            />
+          </div>
+        </div>
+      </v-navigation-drawer>
+    </teleport>
     <config-dialog
       v-model="configDialog"
       :room-i-d="globalStore.room.id"
@@ -465,18 +304,21 @@
 
 <script setup>
 import ConfigDialog from "@/views/game/components/mod/configDialog.vue"
+import ModTable from "@/views/game/components/mod/modTable.vue"
 import modApi from "@/api/mod"
 import useGlobalStore from "@store/global.js"
-import clientModsOffIcon from "@images/svg/client-mods-off.svg?url"
-import { formatBytes } from "@/utils/tools"
+import useUserStore from "@store/user.js"
+import { getRecentModDownloads } from "@/utils/recentModDownloads"
+import { timestamp2time } from "@/utils/tools"
 import { showSnackbar } from "@/utils/snackbar"
 import { useI18n } from "vue-i18n"
 import roomApi from "@/api/room"
-import { computed, ref } from "vue"
+import { computed, onUnmounted, ref, watch } from "vue"
 import { useDisplay } from "vuetify/framework"
 
 const globalStore = useGlobalStore()
-const { mobile } = useDisplay()
+const userStore = useUserStore()
+const { mobile, width: windowWidth } = useDisplay()
 const { t } = useI18n()
 
 const roomData = ref({})
@@ -512,8 +354,8 @@ const tableItems = computed(() => [
 const headers = [
   { key: 'preview_url', title: t('game.mod.add.preview') },
   { key: 'name', title: t('game.mod.add.name') },
-  { key: 'enabled', title: t('game.mod.add.enabledStatus') },
-  { key: 'configure', title: t('game.mod.add.configure') },
+  { key: 'enabled', title: t('game.mod.add.enabledStatus'), minWidth: 140 },
+  { key: 'configure', title: t('game.mod.add.configure'), minWidth: 120 },
   { key: 'serverSize', title: t('game.mod.add.size') },
   { key: 'id', title: 'ID' },
   { key: 'update', title: t('game.mod.add.update') },
@@ -898,6 +740,64 @@ const multiDelete = () => {
     multiDeleteLoading.value = false
   })
 }
+
+const recentDownloadsDrawer = ref(false)
+const recentDownloads = ref([])
+let recentDownloadsRefreshTimer = null
+
+const recentDownloadsDrawerWidth = computed(() => {
+  if (mobile.value) return windowWidth.value
+
+  return Math.min(1400, Math.max(760, windowWidth.value - 48))
+})
+
+const recentDownloadHeaders = computed(() => [
+  ...headers,
+  { key: 'downloadTime', title: t('game.mod.add.downloadTime'), minWidth: 220 },
+])
+
+const recentDownloadRows = computed(() => {
+  const downloadedModsById = new Map(downloadedMods.value.map(mod => [Number(mod.id), mod]))
+
+  return recentDownloads.value.map(record => {
+    const mod = downloadedModsById.get(record.id) || {
+      id: record.id,
+      name: record.name,
+      serverSize: record.size,
+      localSize: record.size,
+      // eslint-disable-next-line camelcase
+      preview_url: record.previewUrl,
+      // eslint-disable-next-line camelcase
+      file_url: record.fileUrl,
+    }
+
+    return {
+      ...mod,
+      downloadTime: timestamp2time(record.downloadedAt),
+    }
+  })
+})
+
+const loadRecentDownloads = () => {
+  recentDownloads.value = getRecentModDownloads(userStore.userInfo.username)
+}
+
+const stopRecentDownloadsRefresh = () => {
+  if (!recentDownloadsRefreshTimer) return
+
+  clearInterval(recentDownloadsRefreshTimer)
+  recentDownloadsRefreshTimer = null
+}
+
+watch(recentDownloadsDrawer, visible => {
+  stopRecentDownloadsRefresh()
+  if (!visible) return
+
+  loadRecentDownloads()
+  recentDownloadsRefreshTimer = setInterval(loadRecentDownloads, 60 * 1000)
+})
+
+onUnmounted(stopRecentDownloadsRefresh)
 
 onMounted(async () => {
   await getRoomTotalInfo()

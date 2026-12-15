@@ -94,12 +94,15 @@
 import ModInfo from "@/views/game/components/mod/modInfo.vue"
 import modApi from "@/api/mod"
 import { showSnackbar } from "@/utils/snackbar"
+import { addRecentModDownload } from "@/utils/recentModDownloads"
 import useGlobalStore from "@store/global.js"
+import useUserStore from "@store/user.js"
 import { useI18n } from "vue-i18n"
 import { useDisplay } from "vuetify/framework"
 
 
 const globalStore = useGlobalStore()
+const userStore = useUserStore()
 const { t } = useI18n()
 const { mobile } = useDisplay()
 
@@ -229,6 +232,7 @@ const handleDownload = async mod => {
   try {
     const response = await modApi.download.post(reqForm)
 
+    addRecentModDownload(userStore.userInfo.username, mod)
     showSnackbar(response.message)
     ensureProgressPolling()
   } catch {
