@@ -41,7 +41,7 @@
     "vue-prism-component": "^2.0.0",
     "vue-router": "^4.5.0",
     "vue3-count-to": "^1.1.2",
-    "vuetify": "3.13.8",
+    "vuetify": "3.12.1",
     "webfontloader": "^1.6.28"
   },
   "devDependencies": {
